@@ -13,18 +13,25 @@ This repository contains the progressive implementation of **`enseash`**, a micr
 ### Technical Constraints
 - **Low-level system calls only:** `read()`, `write()`, `fork()`, `exec*()`, `wait*()`, `open()`, `dup2()`, `pipe()`, etc.
 - **Forbidden functions:** no `printf()` (to avoid buffering conflicts with low-level `read`/`write`) and no `system()`.
-- **Safe string handling:** bounded `strn...` functions from `<string.h>` (`strnlen`, `strncmp`, etc.).
+- **Safe string handling:** bounded `strn...` functions from `<string.h>` (`strnlen`, `strncmp`, `strncpy`, etc.).
 - **Code quality:** codebase, identifiers, and comments entirely in English, named constants via `#define` (no magic numbers), modular function decomposition (DRY), and systematic error checking on system calls.
 - **Repository structure:** one standalone source file per question (`q1_enseash.c`, `q2_enseash.c`, ...).
 
 ---
 
-## 2. Build and Execution
+## 2. Development Environment, Build and Execution
 
+### Remote Linux Workflow (VS Code + SSH)
+To ensure full POSIX/Linux compatibility while keeping a comfortable editing environment:
+1. An **SSH server** was enabled inside an **Ubuntu virtual machine** (QEMU).
+2. The host Mac's **SSH public key** was registered on the VM to allow automatic, passwordless authentication.
+3. Development is performed locally in **VS Code (Remote - SSH)** on macOS, while all compilation and execution take place natively inside the Linux VM as required for the lab.
+
+### Build and Run
 Each question has its own source file and compiles cleanly with warning flags enabled (`-Wall -Wextra`):
 
 ```bash
-gcc -Wall -Wextra -o enseash q1_enseash.c
+gcc -Wall -Wextra -o enseash q<N>_enseash.c
 ./enseash
 ```
 
@@ -35,7 +42,7 @@ gcc -Wall -Wextra -o enseash q1_enseash.c
 - [x] **Q1** — Welcome message and simple prompt
 - [x] **Q2** — REPL loop and simple command execution
 - [x] **Q3** — Shell exit handling (`exit` and `Ctrl+D`)
-- [ ] **Q4** — Display return code or signal in the prompt
+- [x] **Q4** — Display return code or signal in the prompt
 - [ ] **Q5** — Execution time measurement (`clock_gettime`)
 - [ ] **Q6** — Complex command execution with arguments
 - [ ] **Q7** — Input/output redirections (`<` and `>`)
@@ -76,7 +83,7 @@ enseash %
 - **Command reading (`read_command`):** Reads user input from `STDIN_FILENO` using `read()` (bounded to `COMMAND_SIZE - 1` bytes to reserve space for the null terminator), appends `'\0'`, and strips the trailing newline `'\n'`.
 - **Process creation and execution (`execute_command`):**
   - Calls `fork()` to spawn a child process.
-  - In the child process (`pid == 0`), calls `execlp(command, command, (char *)NULL)` so the system automatically resolves the binary using the `PATH` environment variable. If `execlp()` fails (e.g. invalid command), an error message (`EXEC_ERROR_MSG`) is written to `STDERR_FILENO` and the child terminates immediately with `EXIT_FAILURE` to avoid spawning a duplicate shell.
+  - In the child process (`pid == 0`), calls `execlp(command, command, (char *)NULL)` so the system automatically resolves the binary using the `PATH` environment variable. If `execlp()` fails (e.g., invalid command), an error message (`EXEC_ERROR_MSG`) is written to `STDERR_FILENO` and the child terminates immediately with `EXIT_FAILURE` to avoid spawning a duplicate shell.
   - In the parent process, waits synchronously for the child to finish using `wait(&status)`.
 - **REPL loop (`main`):** Repeatedly displays `PROMPT`, reads input (exiting the loop on EOF or read error), ignores empty lines checked via `strnlen(command, sizeof(command)) == 0`, and delegates execution to `execute_command()`.
 - **System call error handling:** Every system call (`write`, `read`, `fork`, `execlp`, `wait`) is checked for failure (`-1`), reporting dedicated error constants (`READ_ERROR_MSG`, `FORK_ERROR_MSG`, `EXEC_ERROR_MSG`, `WAIT_ERROR_MSG`) on `STDERR_FILENO`.
@@ -92,7 +99,11 @@ enseash % ls
 enseash  q1_enseash.c  q2_enseash.c
 enseash % zdzqvds
 Error: command not found
-enseash %
+enseash % 
+```
+*(Verified with valid commands `date` and `ls`, as well as an invalid command `zdzqvds` returning cleanly to the prompt without crashing. Compiles with zero warnings under `gcc -Wall -Wextra`.)*
+
+---
 
 ### Question 3 — Shell Exit Handling (`q3_enseash.c`)
 
@@ -112,3 +123,68 @@ Welcome to ENSEA Tiny Shell.
 Type 'exit' to quit.
 enseash % exit
 Bye bye...
+```
+
+Exit using `Ctrl+D` (EOF):
+```text
+$ gcc -Wall -Wextra -o enseash q3_enseash.c && ./enseash
+Welcome to ENSEA Tiny Shell.
+Type 'exit' to quit.
+enseash % 
+Bye bye...
+```
+*(Compiles with zero warnings under `gcc -Wall -Wextra`. Both `exit` and `Ctrl+D` exit cleanly with `Bye bye...` on a new line.)*
+
+---
+
+### Question 4 — Return Code and Signal Display (`q4_enseash.c`)
+
+**Objective:** Display the exit code (`[exit:X]`) or termination signal (`[sign:Y]`) of the previously executed command inside the prompt.
+
+**Implementation choices and system calls:**
+- **Status retrieval (`execute_command`):** Updated to take an `int *status` pointer populated by `wait(status)` and return `1` on success (`0` if `fork()` or `wait()` fails). The `has_status` flag in `main()` ensures the initial prompt remains `enseash % ` before any command has been run.
+- **Dynamic prompt formatting (`build_prompt`):**
+  - When no command has run yet (`!has_status`), copies `PROMPT` safely using `strncpy()` with explicit null-termination.
+  - When the child terminates normally (`WIFEXITED(status)`), formats `enseash [exit:%d] % ` using `WEXITSTATUS(status)` via bounded `snprintf()`.
+  - When the child is killed by a signal (`WIFSIGNALED(status)`), formats `enseash [sign:%d] % ` using `WTERMSIG(status)` via `snprintf()`.
+  - Output still relies strictly on `write()` (`write_string(prompt)`), avoiding `printf()`.
+
+**Test and console output:**
+
+Normal exit codes (`WIFEXITED` — `date` returning `0`, `false` returning `1`, and an invalid command exiting with `EXIT_FAILURE`):
+```text
+$ gcc -Wall -Wextra -o enseash q4_enseash.c && ./enseash
+Welcome to ENSEA Tiny Shell.
+Type 'exit' to quit.
+enseash % date
+lun. 07 déc. 2026 10:31:32 CET
+enseash [exit:0] % false
+enseash [exit:1] % ezafazdzada
+Error: command not found
+enseash [exit:1] % 
+```
+
+Signal termination (`WIFSIGNALED` — launching `yes` inside `enseash`, then sending `SIGKILL` (`9`) from a second terminal):
+
+Terminal 2:
+```text
+$ pkill -9 yes
+```
+
+Terminal 1 (`enseash`):
+```text
+y
+y
+y
+y
+yenseash [sign:9] % 
+```
+*(After `yes` was terminated by `SIGKILL`, `wait()` unblocked in `enseash`, `WIFSIGNALED(status)` evaluated to true, and the prompt displayed `enseash [sign:9] % `. Compiles with zero warnings under `gcc -Wall -Wextra`.)*
+
+---
+
+### Question 5 — Execution Time Measurement (`q5_enseash.c`)
+
+**Objective:** Measure each command's execution time using `clock_gettime()` and display it alongside the exit code or signal in the prompt (e.g., `enseash [exit:0|10ms] % `).
+
+*(Work in progress...)*
