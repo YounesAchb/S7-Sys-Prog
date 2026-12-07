@@ -43,7 +43,7 @@ gcc -Wall -Wextra -o enseash q<N>_enseash.c
 - [x] **Q2** — REPL loop and simple command execution
 - [x] **Q3** — Shell exit handling (`exit` and `Ctrl+D`)
 - [x] **Q4** — Display return code or signal in the prompt
-- [ ] **Q5** — Execution time measurement (`clock_gettime`)
+- [x] **Q5** — Execution time measurement (`clock_gettime`)
 - [ ] **Q6** — Complex command execution with arguments
 - [ ] **Q7** — Input/output redirections (`<` and `>`)
 - [ ] **Q8** — Pipe redirection (`|`)
@@ -185,6 +185,21 @@ yenseash [sign:9] %
 
 ### Question 5 — Execution Time Measurement (`q5_enseash.c`)
 
-**Objective:** Measure each command's execution time using `clock_gettime()` and display it alongside the exit code or signal in the prompt (e.g., `enseash [exit:0|10ms] % `).
+**Objective:** Measure the execution time of each command using `clock_gettime()` and display it in milliseconds inside the prompt alongside the exit code or termination signal.
 
-*(Work in progress...)*
+**Implementation choices and system calls:**
+- **Monotonic clock (`get_time`):** Uses `clock_gettime(CLOCK_MONOTONIC, time)` instead of `CLOCK_REALTIME` so that measurements are immune to system clock adjustments. The return value is checked for `-1`, reporting `CLOCK_ERROR_MSG` on `STDERR_FILENO` if the system call fails.
+- **Duration calculation (`elapsed_ms`):** Computes the elapsed time in milliseconds from the `struct timespec` timestamps (`tv_sec` and `tv_nsec`) using named constants `MS_PER_SEC` (`1000`) and `NS_PER_MS` (`1000000`).
+- **Execution instrumentation (`execute_command`):** Captures the `start` timestamp right before `fork()`, waits for the child process to complete with `wait(status)`, captures the `end` timestamp immediately after, and stores the computed duration in `*duration_ms`.
+- **Prompt formatting (`build_prompt`):** Formats `enseash [exit:%d|%ldms] % ` or `enseash [sign:%d|%ldms] % ` via `snprintf()` using `PROMPT_EXIT_FORMAT` and `PROMPT_SIGNAL_FORMAT`.
+
+**Test and console output:**
+
+Normal termination (`cat` stopped with `Ctrl+D` after ~3.18 s) followed by signal termination (`cat` killed with `SIGKILL` (`9`) from a second terminal after ~8.19 s):
+```text
+$ gcc -Wall -Wextra -o enseash q5_enseash.c && ./enseash
+Welcome to ENSEA Tiny Shell.
+Type 'exit' to quit.
+enseash % cat
+enseash [exit:0|3177ms] % cat
+enseash [sign:9|8189ms] %
