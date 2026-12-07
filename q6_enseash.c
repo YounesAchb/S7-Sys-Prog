@@ -69,6 +69,7 @@ bool is_separator(char c)
     return c == SPACE_CHAR || c == TAB_CHAR || c == NEWLINE_CHAR;
 }
 
+/* Split the line in place: separators become '\0' and argv points to each word */
 int parse_arguments(char *command, char **argv, int max_args)
 {
     int argc = 0;
