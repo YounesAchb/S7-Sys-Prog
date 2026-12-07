@@ -2,6 +2,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdbool.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
@@ -49,18 +50,18 @@ ssize_t read_command(char *command, size_t size)
     return bytes_read;
 }
 
-int is_exit_command(const char *command)
+bool is_exit_command(const char *command)
 {
     return strncmp(command, EXIT_COMMAND, sizeof(EXIT_COMMAND)) == 0;
 }
 
-int execute_command(const char *command, int *status)
+bool execute_command(const char *command, int *status)
 {
     pid_t pid = fork();
 
     if (pid == -1) {
         write_to_fd(STDERR_FILENO, FORK_ERROR_MSG);
-        return 0;
+        return false;
     }
     if (pid == 0) {
         execlp(command, command, (char *)NULL);
@@ -69,12 +70,12 @@ int execute_command(const char *command, int *status)
     }
     if (wait(status) == -1) {
         write_to_fd(STDERR_FILENO, WAIT_ERROR_MSG);
-        return 0;
+        return false;
     }
-    return 1;
+    return true;
 }
 
-void build_prompt(char *prompt, size_t size, int has_status, int status)
+void build_prompt(char *prompt, size_t size, bool has_status, int status)
 {
     if (!has_status) {
         strncpy(prompt, PROMPT, size - 1);
@@ -92,7 +93,7 @@ int main(void)
     char prompt[PROMPT_SIZE];
     ssize_t bytes_read;
     int status = 0;
-    int has_status = 0;
+    bool has_status = false;
 
     write_string(WELCOME_MSG);
     while (1) {
