@@ -33,8 +33,8 @@ gcc -Wall -Wextra -o enseash q1_enseash.c
 ## 3. Progress Checklist
 
 - [x] **Q1** — Welcome message and simple prompt
-- [ ] **Q2** — REPL loop and simple command execution
-- [ ] **Q3** — Shell exit handling (`exit` and `Ctrl+D`)
+- [x] **Q2** — REPL loop and simple command execution
+- [x] **Q3** — Shell exit handling (`exit` and `Ctrl+D`)
 - [ ] **Q4** — Display return code or signal in the prompt
 - [ ] **Q5** — Execution time measurement (`clock_gettime`)
 - [ ] **Q6** — Complex command execution with arguments
@@ -72,4 +72,43 @@ enseash %
 
 **Objective:** Read a simple command (without arguments) entered by the user, execute it in a child process, and return to the prompt in a continuous loop (*Read-Eval-Print Loop*).
 
-*(Work in progress...)*
+**Implementation choices and system calls:**
+- **Command reading (`read_command`):** Reads user input from `STDIN_FILENO` using `read()` (bounded to `COMMAND_SIZE - 1` bytes to reserve space for the null terminator), appends `'\0'`, and strips the trailing newline `'\n'`.
+- **Process creation and execution (`execute_command`):**
+  - Calls `fork()` to spawn a child process.
+  - In the child process (`pid == 0`), calls `execlp(command, command, (char *)NULL)` so the system automatically resolves the binary using the `PATH` environment variable. If `execlp()` fails (e.g. invalid command), an error message (`EXEC_ERROR_MSG`) is written to `STDERR_FILENO` and the child terminates immediately with `EXIT_FAILURE` to avoid spawning a duplicate shell.
+  - In the parent process, waits synchronously for the child to finish using `wait(&status)`.
+- **REPL loop (`main`):** Repeatedly displays `PROMPT`, reads input (exiting the loop on EOF or read error), ignores empty lines checked via `strnlen(command, sizeof(command)) == 0`, and delegates execution to `execute_command()`.
+- **System call error handling:** Every system call (`write`, `read`, `fork`, `execlp`, `wait`) is checked for failure (`-1`), reporting dedicated error constants (`READ_ERROR_MSG`, `FORK_ERROR_MSG`, `EXEC_ERROR_MSG`, `WAIT_ERROR_MSG`) on `STDERR_FILENO`.
+
+**Test and console output:**
+```text
+$ gcc -Wall -Wextra -o enseash q2_enseash.c && ./enseash
+Welcome to ENSEA Tiny Shell.
+Type 'exit' to quit.
+enseash % date
+lun. 07 déc. 2026 09:28:50 CET
+enseash % ls
+enseash  q1_enseash.c  q2_enseash.c
+enseash % zdzqvds
+Error: command not found
+enseash %
+
+### Question 3 — Shell Exit Handling (`q3_enseash.c`)
+
+**Objective:** Cleanly terminate the shell with a goodbye message (`Bye bye...`) when the user types `exit` or triggers an End-Of-File signal (`Ctrl+D`).
+
+**Implementation choices and system calls:**
+- **Built-in `exit` detection (`is_exit_command`):** Compares the input against `EXIT_COMMAND` (`"exit"`) using `strncmp(command, EXIT_COMMAND, sizeof(EXIT_COMMAND)) == 0`. Using `sizeof(EXIT_COMMAND)` (which includes the trailing `'\0'`) guarantees an exact match and avoids false positives on commands starting with `"exit"`.
+- **EOF (`Ctrl+D`) handling:** In the REPL loop, `read_command()` returns `0` when `read()` reaches EOF. The shell outputs `NEWLINE` (`"\n"`) so the goodbye message starts on a fresh line, then breaks out of the loop.
+- **Error vs. clean exit distinction:** If `read_command()` returns `-1`, `main()` returns `EXIT_FAILURE` immediately; on `exit` or EOF, the loop terminates cleanly, displays `BYE_MSG` (`"Bye bye...\n"`), and returns `EXIT_SUCCESS`.
+
+**Test and console output:**
+
+Exit using the `exit` command:
+```text
+$ gcc -Wall -Wextra -o enseash q3_enseash.c && ./enseash
+Welcome to ENSEA Tiny Shell.
+Type 'exit' to quit.
+enseash % exit
+Bye bye...
