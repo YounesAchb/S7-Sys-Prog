@@ -61,6 +61,8 @@ bool is_exit_command(const char *command)
 
 bool get_time(struct timespec *time)
 {
+    /* MONOTONIC clock never jumps backwards (NTP sync, manual time change),
+       unlike CLOCK_REALTIME, so it is the right choice to measure a duration */
     if (clock_gettime(CLOCK_MONOTONIC, time) == -1) {
         write_to_fd(STDERR_FILENO, CLOCK_ERROR_MSG);
         return false;
