@@ -44,7 +44,7 @@ gcc -Wall -Wextra -o enseash q<N>_enseash.c
 - [x] **Q3** — Shell exit handling (`exit` and `Ctrl+D`)
 - [x] **Q4** — Display return code or signal in the prompt
 - [x] **Q5** — Execution time measurement (`clock_gettime`)
-- [ ] **Q6** — Complex command execution with arguments
+- [x] **Q6** — Complex command execution with arguments
 - [ ] **Q7** — Input/output redirections (`<` and `>`)
 - [ ] **Q8** — Pipe redirection (`|`)
 - [ ] **Q9** — Background process execution (`&`)
@@ -142,7 +142,7 @@ Bye bye...
 **Objective:** Display the exit code (`[exit:X]`) or termination signal (`[sign:Y]`) of the previously executed command inside the prompt.
 
 **Implementation choices and system calls:**
-- **Status retrieval (`execute_command`):** Updated to take an `int *status` pointer populated by `wait(status)` and return `1` on success (`0` if `fork()` or `wait()` fails). The `has_status` flag in `main()` ensures the initial prompt remains `enseash % ` before any command has been run.
+- **Status retrieval (`execute_command`):** Updated to take an `int *status` pointer populated by `wait(status)` and return `true` on success (`false` if `fork()` or `wait()` fails). The `has_status` boolean flag in `main()` ensures the initial prompt remains `enseash % ` before any command has been run.
 - **Dynamic prompt formatting (`build_prompt`):**
   - When no command has run yet (`!has_status`), copies `PROMPT` safely using `strncpy()` with explicit null-termination.
   - When the child terminates normally (`WIFEXITED(status)`), formats `enseash [exit:%d] % ` using `WEXITSTATUS(status)` via bounded `snprintf()`.
@@ -202,4 +202,51 @@ Welcome to ENSEA Tiny Shell.
 Type 'exit' to quit.
 enseash % cat
 enseash [exit:0|3177ms] % cat
-enseash [sign:9|8189ms] %
+enseash [sign:9|8189ms] % 
+```
+*(Compiles with zero warnings under `gcc -Wall -Wextra`. Both `[exit:code|time]` and `[sign:sig|time]` formats accurately reflect the termination mode and elapsed time in milliseconds.)*
+
+---
+
+### Question 6 — Complex Command Execution with Arguments (`q6_enseash.c`)
+
+**Objective:** Parse user input into a command and its arguments (tokenization) and execute commands with arbitrary options using `execvp()`.
+
+**Implementation choices and system calls:**
+- **In-place argument tokenizer (`parse_arguments` & `is_separator`):** Splits the input buffer on whitespace characters defined as named constants (`SPACE_CHAR`, `TAB_CHAR`, `NEWLINE_CHAR`) without using `strtok()` or dynamic memory allocation. Separators are overwritten in place with `'\0'` so each entry of `argv` points directly into `command`, and the array is terminated by `NULL`.
+- **Bounds protection:** Enforces the `MAX_ARGS` (`32`) limit (reserving the last slot for `NULL`); exceeding it prints `TOO_MANY_ARGS_MSG` to `STDERR_FILENO` and safely skips execution. Lines containing only whitespace return `argc == 0` and are ignored cleanly.
+- **Execution with arguments (`execute_command`):** Switches from `execlp()` to `execvp(argv[0], argv)`, passing the full argument vector while keeping automatic `PATH` resolution.
+- **Improved `exit` handling:** `is_exit_command(argv[0])` now runs after tokenization, so `exit` is recognized even with leading or trailing spaces.
+
+**Test and console output:**
+
+Directory listing with option (`ls -l`):
+```text
+$ gcc -Wall -Wextra -o enseash q6_enseash.c && ./enseash
+Welcome to ENSEA Tiny Shell.
+Type 'exit' to quit.
+enseash % ls -l
+total 64
+-rwxrwxr-x 1 younes younes 71224 déc.   7 11:27 enseash
+-rw-rw-r-- 1 younes younes   618 déc.   7 09:24 q1_enseash.c
+-rw-rw-r-- 1 younes younes  1965 déc.   7 09:24 q2_enseash.c
+-rw-rw-r-- 1 younes younes  2424 déc.   7 09:39 q3_enseash.c
+-rw-rw-r-- 1 younes younes  3203 déc.   7 10:46 q4_enseash.c
+-rw-rw-r-- 1 younes younes  4216 déc.   7 11:03 q5_enseash.c
+-rw-rw-r-- 1 younes younes  5079 déc.   7 11:10 q6_enseash.c
+-rw-rw-r-- 1 younes younes 11186 déc.   7 11:27 README.md
+enseash [exit:0|4ms] % 
+```
+
+Commands with arguments (`fortune -s` and `hostname -i`):
+```text
+$ gcc -Wall -Wextra -o enseash q6_enseash.c && ./enseash
+Welcome to ENSEA Tiny Shell.
+Type 'exit' to quit.
+enseash % fortune -s
+Try to value useful qualities in one who loves you.
+enseash [exit:0|7ms] % hostname -i
+127.0.1.1
+enseash [exit:0|3ms] % 
+```
+*(Compiles with zero warnings under `gcc -Wall -Wextra`. Multi-argument commands execute properly via `execvp()` with accurate exit status and timing.)*
