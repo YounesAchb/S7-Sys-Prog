@@ -175,3 +175,27 @@ Directory listing with option (`ls -l`):
 Commands with arguments (`fortune -s` and `hostname -i`):
 ![Q6 fortune and hostname](images/q6_fortune_hostname.jpeg)
 *(Compiles with zero warnings under `gcc -Wall -Wextra`. Multi-argument commands execute properly via `execvp()` with accurate exit status and timing.)*
+
+### Question 7 — Input and Output Redirections (`q7_enseash.c`)
+
+**Objective:** Support standard input (`<`) and standard output (`>`) file redirections while preserving exit status and execution time reporting.
+
+**Implementation choices and system calls:**
+- **Redirection parsing:** Detects the `<` and `>` redirection operators during command parsing, extracts the target filenames, and strips the redirection tokens from `argv` before passing the argument list to `execvp()`.
+- **Output redirection (`>`):** In the child process, opens the target file via `open()` with `O_WRONLY | O_CREAT | O_TRUNC` and file permissions, redirects `STDOUT_FILENO` using `dup2()`, and closes the temporary descriptor before calling `execvp()`.
+- **Input redirection (`<`):** In the child process, opens the source file via `open()` with `O_RDONLY`, redirects `STDIN_FILENO` using `dup2()`, and closes the temporary descriptor before calling `execvp()`.
+- **Isolation and error handling:** Because redirections are applied after `fork()` inside the child process only, the parent shell's standard input and output remain unaffected. All `open()`, `dup2()`, and `close()` system calls are checked for errors.
+
+**Test and console output:**
+
+Standard output redirection (`ls > filelist.txt`, then verifying the generated file with `cat filelist.txt`):
+
+![Q7 — Standard output redirection with >](imgages/q7_stdout.jpeg)
+
+<!-- Uncomment once the input redirection (<) screenshot is added:
+Standard input redirection (`wc -l < filelist.txt`):
+
+![Q7 — Standard input redirection with <](imgages/q7_stdin.jpeg)
+-->
+
+*(Compiles with zero warnings under `gcc -Wall -Wextra`. Output redirection creates `filelist.txt` cleanly and returns `[exit:0|2ms]`.)*
