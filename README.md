@@ -65,12 +65,7 @@ gcc -Wall -Wextra -o enseash q<N>_enseash.c
 - **Error handling and constants:** The return value of `write()` is systematically checked; on failure (`-1`), an error message (`WRITE_ERROR_MSG`) is written to `STDERR_FILENO` and the process exits with `EXIT_FAILURE`. All fixed strings and limits are declared with `#define` (`WELCOME_MSG`, `PROMPT`, `WRITE_ERROR_MSG`, `MAX_MSG_LEN`), and `main()` returns `EXIT_SUCCESS`.
 
 **Test and console output:**
-```text
-$ gcc -Wall -Wextra -o enseash q1_enseash.c && ./enseash
-Welcome to ENSEA Tiny Shell.
-Type 'exit' to quit.
-enseash % 
-```
+![Q1 console output](images/q1_console.jpeg)
 *(Compiles with zero warnings under `gcc -Wall -Wextra`.)*
 
 ---
@@ -89,18 +84,7 @@ enseash %
 - **System call error handling:** Every system call (`write`, `read`, `fork`, `execlp`, `wait`) is checked for failure (`-1`), reporting dedicated error constants (`READ_ERROR_MSG`, `FORK_ERROR_MSG`, `EXEC_ERROR_MSG`, `WAIT_ERROR_MSG`) on `STDERR_FILENO`.
 
 **Test and console output:**
-```text
-$ gcc -Wall -Wextra -o enseash q2_enseash.c && ./enseash
-Welcome to ENSEA Tiny Shell.
-Type 'exit' to quit.
-enseash % date
-lun. 07 déc. 2026 09:28:50 CET
-enseash % ls
-enseash  q1_enseash.c  q2_enseash.c
-enseash % zdzqvds
-Error: command not found
-enseash % 
-```
+![Q2 console output](images/q2_console.jpeg)
 *(Verified with valid commands `date` and `ls`, as well as an invalid command `zdzqvds` returning cleanly to the prompt without crashing. Compiles with zero warnings under `gcc -Wall -Wextra`.)*
 
 ---
@@ -117,22 +101,10 @@ enseash %
 **Test and console output:**
 
 Exit using the `exit` command:
-```text
-$ gcc -Wall -Wextra -o enseash q3_enseash.c && ./enseash
-Welcome to ENSEA Tiny Shell.
-Type 'exit' to quit.
-enseash % exit
-Bye bye...
-```
+![Q3 exit command](images/q3_exit.jpeg)
 
 Exit using `Ctrl+D` (EOF):
-```text
-$ gcc -Wall -Wextra -o enseash q3_enseash.c && ./enseash
-Welcome to ENSEA Tiny Shell.
-Type 'exit' to quit.
-enseash % 
-Bye bye...
-```
+![Q3 Ctrl+D](images/q3_ctrl_d.jpeg)
 *(Compiles with zero warnings under `gcc -Wall -Wextra`. Both `exit` and `Ctrl+D` exit cleanly with `Bye bye...` on a new line.)*
 
 ---
@@ -152,33 +124,15 @@ Bye bye...
 **Test and console output:**
 
 Normal exit codes (`WIFEXITED` — `date` returning `0`, `false` returning `1`, and an invalid command exiting with `EXIT_FAILURE`):
-```text
-$ gcc -Wall -Wextra -o enseash q4_enseash.c && ./enseash
-Welcome to ENSEA Tiny Shell.
-Type 'exit' to quit.
-enseash % date
-lun. 07 déc. 2026 10:31:32 CET
-enseash [exit:0] % false
-enseash [exit:1] % ezafazdzada
-Error: command not found
-enseash [exit:1] % 
-```
+![Q4 exit codes](images/q4_exit_codes.jpeg)
 
 Signal termination (`WIFSIGNALED` — launching `yes` inside `enseash`, then sending `SIGKILL` (`9`) from a second terminal):
 
 Terminal 2:
-```text
-$ pkill -9 yes
-```
+![Q4 pkill from terminal 2](images/q4_pkill_terminal2.jpeg)
 
 Terminal 1 (`enseash`):
-```text
-y
-y
-y
-y
-yenseash [sign:9] % 
-```
+![Q4 signal in terminal 1](images/q4_signal_terminal1.jpeg)
 *(After `yes` was terminated by `SIGKILL`, `wait()` unblocked in `enseash`, `WIFSIGNALED(status)` evaluated to true, and the prompt displayed `enseash [sign:9] % `. Compiles with zero warnings under `gcc -Wall -Wextra`.)*
 
 ---
@@ -196,14 +150,9 @@ yenseash [sign:9] %
 **Test and console output:**
 
 Normal termination (`cat` stopped with `Ctrl+D` after ~3.18 s) followed by signal termination (`cat` killed with `SIGKILL` (`9`) from a second terminal after ~8.19 s):
-```text
-$ gcc -Wall -Wextra -o enseash q5_enseash.c && ./enseash
-Welcome to ENSEA Tiny Shell.
-Type 'exit' to quit.
-enseash % cat
-enseash [exit:0|3177ms] % cat
-enseash [sign:9|8189ms] % 
-```
+![Q5 exit with time](images/q5_exit_time.jpeg)
+
+![Q5 signal with time](images/q5_signal_time.jpeg)
 *(Compiles with zero warnings under `gcc -Wall -Wextra`. Both `[exit:code|time]` and `[sign:sig|time]` formats accurately reflect the termination mode and elapsed time in milliseconds.)*
 
 ---
@@ -221,32 +170,8 @@ enseash [sign:9|8189ms] %
 **Test and console output:**
 
 Directory listing with option (`ls -l`):
-```text
-$ gcc -Wall -Wextra -o enseash q6_enseash.c && ./enseash
-Welcome to ENSEA Tiny Shell.
-Type 'exit' to quit.
-enseash % ls -l
-total 64
--rwxrwxr-x 1 younes younes 71224 déc.   7 11:27 enseash
--rw-rw-r-- 1 younes younes   618 déc.   7 09:24 q1_enseash.c
--rw-rw-r-- 1 younes younes  1965 déc.   7 09:24 q2_enseash.c
--rw-rw-r-- 1 younes younes  2424 déc.   7 09:39 q3_enseash.c
--rw-rw-r-- 1 younes younes  3203 déc.   7 10:46 q4_enseash.c
--rw-rw-r-- 1 younes younes  4216 déc.   7 11:03 q5_enseash.c
--rw-rw-r-- 1 younes younes  5079 déc.   7 11:10 q6_enseash.c
--rw-rw-r-- 1 younes younes 11186 déc.   7 11:27 README.md
-enseash [exit:0|4ms] % 
-```
+![Q6 ls -l](images/q6_ls_l.jpeg)
 
 Commands with arguments (`fortune -s` and `hostname -i`):
-```text
-$ gcc -Wall -Wextra -o enseash q6_enseash.c && ./enseash
-Welcome to ENSEA Tiny Shell.
-Type 'exit' to quit.
-enseash % fortune -s
-Try to value useful qualities in one who loves you.
-enseash [exit:0|7ms] % hostname -i
-127.0.1.1
-enseash [exit:0|3ms] % 
-```
+![Q6 fortune and hostname](images/q6_fortune_hostname.jpeg)
 *(Compiles with zero warnings under `gcc -Wall -Wextra`. Multi-argument commands execute properly via `execvp()` with accurate exit status and timing.)*
