@@ -20,7 +20,7 @@ gcc -Wall -Wextra -o enseash q<N>_enseash.c
 ```
 Every version compiles without warnings.
 
-**Progress:** Q1 to Q6 done, Q7 in progress (`>` working), Q8 (pipes) and Q9 (background) not done.
+**Progress:** Q1 to Q8 done, Q9 (background) not done.
 
 ---
 
@@ -116,3 +116,15 @@ Standard input redirection (`wc -l < filelist.txt`):
 
 ![Q7 — Standard input redirection with <](images/q7_stdin.jpeg)
 -->
+
+---
+
+## Q8 — Pipes `|`
+
+- `split_pipe()` finds `|` in `argv`, replaces it with `NULL` and returns a pointer to the right command: both commands share the same buffer, no copy. `| wc` or `ls |` prints `Error: missing command`.
+- Each side is a `command_t` (`argv` + its own `<` / `>` redirections), so `ls | wc -l > count.txt` also works.
+- `execute_pipeline()` creates the pipe with `pipe()` **before** forking, so both children inherit it. The left child `dup2()`s the write end onto `STDOUT_FILENO`, the right child `dup2()`s the read end onto `STDIN_FILENO`. Both run at the same time.
+- Every process closes the pipe ends it doesn't use, including the father. Otherwise the reader never gets end-of-file and the shell blocks (checked with `yes | head -3`).
+- The father waits for both children with `waitpid()`. The prompt shows the status of the right command, like bash (`ls | grep zzz` → `[exit:1|...]`).
+
+![Q8 — ls | wc -l](images/q8_pipe.jpeg)
