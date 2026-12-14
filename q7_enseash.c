@@ -27,6 +27,7 @@
 #define MISSING_COMMAND_MSG "Error: missing command\n"
 #define OPEN_ERROR_MSG "Error: cannot open file\n"
 #define DUP2_ERROR_MSG "Error: dup2 failed\n"
+#define CLOSE_ERROR_MSG "Error: close failed\n"
 #define REDIRECT_INPUT "<"
 #define REDIRECT_OUTPUT ">"
 #define INPUT_FLAGS O_RDONLY
@@ -176,12 +177,18 @@ bool redirect_fd(const char *path, int flags, int target_fd)
         write_to_fd(STDERR_FILENO, OPEN_ERROR_MSG);
         return false;
     }
+    if (fd == target_fd) {
+        return true;
+    }
     if (dup2(fd, target_fd) == -1) {
         write_to_fd(STDERR_FILENO, DUP2_ERROR_MSG);
         close(fd);
         return false;
     }
-    close(fd);
+    if (close(fd) == -1) {
+        write_to_fd(STDERR_FILENO, CLOSE_ERROR_MSG);
+        return false;
+    }
     return true;
 }
 
