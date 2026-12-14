@@ -27,7 +27,9 @@
 #define MISSING_COMMAND_MSG "Error: missing command\n"
 #define OPEN_ERROR_MSG "Error: cannot open file\n"
 #define DUP2_ERROR_MSG "Error: dup2 failed\n"
+#define REDIRECT_INPUT "<"
 #define REDIRECT_OUTPUT ">"
+#define INPUT_FLAGS O_RDONLY
 #define OUTPUT_FLAGS (O_WRONLY | O_CREAT | O_TRUNC)
 #define OUTPUT_PERMISSIONS (S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH)
 #define SPACE_CHAR ' '
@@ -124,6 +126,7 @@ long elapsed_ms(const struct timespec *start, const struct timespec *end)
 }
 
 typedef struct {
+    char *input_file;
     char *output_file;
 } redirections_t;
 
@@ -137,14 +140,19 @@ bool extract_redirections(char **argv, redirections_t *redirections)
     int read_index = 0;
     int write_index = 0;
 
+    redirections->input_file = NULL;
     redirections->output_file = NULL;
     while (argv[read_index] != NULL) {
-        if (is_word(argv[read_index], REDIRECT_OUTPUT)) {
+        if (is_word(argv[read_index], REDIRECT_INPUT) || is_word(argv[read_index], REDIRECT_OUTPUT)) {
             if (argv[read_index + 1] == NULL) {
                 write_to_fd(STDERR_FILENO, MISSING_FILE_MSG);
                 return false;
             }
-            redirections->output_file = argv[read_index + 1];
+            if (is_word(argv[read_index], REDIRECT_INPUT)) {
+                redirections->input_file = argv[read_index + 1];
+            } else {
+                redirections->output_file = argv[read_index + 1];
+            }
             read_index += 2;
         } else {
             argv[write_index] = argv[read_index];
@@ -179,6 +187,10 @@ bool redirect_fd(const char *path, int flags, int target_fd)
 
 bool apply_redirections(const redirections_t *redirections)
 {
+    if (redirections->input_file != NULL
+        && !redirect_fd(redirections->input_file, INPUT_FLAGS, STDIN_FILENO)) {
+        return false;
+    }
     if (redirections->output_file != NULL
         && !redirect_fd(redirections->output_file, OUTPUT_FLAGS, STDOUT_FILENO)) {
         return false;
