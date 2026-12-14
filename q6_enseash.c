@@ -17,7 +17,7 @@
 #define WRITE_ERROR_MSG "Error: write failed\n"
 #define READ_ERROR_MSG "Error: read failed\n"
 #define FORK_ERROR_MSG "Error: fork failed\n"
-#define EXEC_ERROR_MSG "Error: command not found\n"
+#define EXEC_ERROR_MSG ": command not found\n"
 #define WAIT_ERROR_MSG "Error: wait failed\n"
 #define CLOCK_ERROR_MSG "Error: clock_gettime failed\n"
 #define TOO_MANY_ARGS_MSG "Error: too many arguments\n"
@@ -130,6 +130,7 @@ bool execute_command(char **argv, int *status, long *duration_ms)
     }
     if (pid == 0) {
         execvp(argv[0], argv);
+        write_to_fd(STDERR_FILENO, argv[0]);
         write_to_fd(STDERR_FILENO, EXEC_ERROR_MSG);
         exit(EXIT_FAILURE);
     }
