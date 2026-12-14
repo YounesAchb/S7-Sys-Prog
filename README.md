@@ -178,24 +178,27 @@ Commands with arguments (`fortune -s` and `hostname -i`):
 
 ### Question 7 — Input and Output Redirections (`q7_enseash.c`)
 
-**Objective:** Support standard input (`<`) and standard output (`>`) file redirections while preserving exit status and execution time reporting.
+**Objective:** Support standard input (`<`) and standard output (`>`) file redirections while preserving argument parsing, exit status reporting, and execution time measurement.
 
 **Implementation choices and system calls:**
-- **Redirection parsing:** Detects the `<` and `>` redirection operators during command parsing, extracts the target filenames, and strips the redirection tokens from `argv` before passing the argument list to `execvp()`.
-- **Output redirection (`>`):** In the child process, opens the target file via `open()` with `O_WRONLY | O_CREAT | O_TRUNC` and file permissions, redirects `STDOUT_FILENO` using `dup2()`, and closes the temporary descriptor before calling `execvp()`.
-- **Input redirection (`<`):** In the child process, opens the source file via `open()` with `O_RDONLY`, redirects `STDIN_FILENO` using `dup2()`, and closes the temporary descriptor before calling `execvp()`.
-- **Isolation and error handling:** Because redirections are applied after `fork()` inside the child process only, the parent shell's standard input and output remain unaffected. All `open()`, `dup2()`, and `close()` system calls are checked for errors.
+- **Redirection data structure (`redirections_t`):** Stores optional `input_file` and `output_file` paths extracted from the command line, keeping function signatures clean and readable.
+- **In-place redirection extraction (`extract_redirections` & `is_word`):** Scans `argv` using `strncmp()` (via `is_word()`) for `REDIRECT_INPUT` (`"<"`) and `REDIRECT_OUTPUT` (`">"`). Matched operators and their target filenames are stored in `redirections_t` and stripped in place from `argv` so only the executable and its arguments remain for `execvp()`. Missing filenames (`MISSING_FILE_MSG`) and commands without an executable (`MISSING_COMMAND_MSG`) are detected and reported on `STDERR_FILENO`.
+- **Factorized descriptor redirection (`redirect_fd` & `apply_redirections`):**
+  - A single reusable helper `redirect_fd(const char *path, int flags, int target_fd)` handles both `<` (`INPUT_FLAGS = O_RDONLY` onto `STDIN_FILENO`) and `>` (`OUTPUT_FLAGS = O_WRONLY | O_CREAT | O_TRUNC` with `OUTPUT_PERMISSIONS = 0644` onto `STDOUT_FILENO`), avoiding code duplication (DRY).
+  - Opens the target file with `open()`, duplicates the descriptor onto `target_fd` using `dup2()` (skipping duplication if `fd == target_fd`), and closes the temporary descriptor with `close()`.
+  - Every system call (`open`, `dup2`, `close`) is verified for `-1`, closing `fd` on `dup2()` failure to avoid descriptor leaks.
+- **Child-side isolation (`execute_command`):** `apply_redirections()` runs inside the child process (`pid == 0`) right before `execvp()`, leaving the parent shell's standard input and output streams untouched.
 
 **Test and console output:**
 
 Standard output redirection (`ls > filelist.txt`, then verifying the generated file with `cat filelist.txt`):
 
-![Q7 — Standard output redirection with >](imgages/q7_stdout.jpeg)
+![Q7 — Standard output redirection with >](img/q7_stdout.jpeg)
 
 <!-- Uncomment once the input redirection (<) screenshot is added:
 Standard input redirection (`wc -l < filelist.txt`):
 
-![Q7 — Standard input redirection with <](imgages/q7_stdin.jpeg)
+![Q7 — Standard input redirection with <](img/q7_stdin.jpeg)
 -->
 
 *(Compiles with zero warnings under `gcc -Wall -Wextra`. Output redirection creates `filelist.txt` cleanly and returns `[exit:0|2ms]`.)*
