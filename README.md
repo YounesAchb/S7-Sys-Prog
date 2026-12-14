@@ -193,12 +193,12 @@ Commands with arguments (`fortune -s` and `hostname -i`):
 
 Standard output redirection (`ls > filelist.txt`, then verifying the generated file with `cat filelist.txt`):
 
-![Q7 — Standard output redirection with >](img/q7_stdout.jpeg)
+![Q7 — Standard output redirection with >](images/q7_stdout.jpeg)
 
 <!-- Uncomment once the input redirection (<) screenshot is added:
 Standard input redirection (`wc -l < filelist.txt`):
 
-![Q7 — Standard input redirection with <](img/q7_stdin.jpeg)
+![Q7 — Standard input redirection with <](images/q7_stdin.jpeg)
 -->
 
 *(Compiles with zero warnings under `gcc -Wall -Wextra`. Output redirection creates `filelist.txt` cleanly and returns `[exit:0|2ms]`.)*
