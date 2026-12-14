@@ -136,6 +136,7 @@ bool is_word(const char *word, const char *expected)
     return strncmp(word, expected, MAX_MSG_LEN) == 0;
 }
 
+/* Remove "<" / ">" and their file names from argv, keeping only the command words */
 bool extract_redirections(char **argv, redirections_t *redirections)
 {
     int read_index = 0;
@@ -169,6 +170,7 @@ bool extract_redirections(char **argv, redirections_t *redirections)
     return true;
 }
 
+/* Open path and make target_fd (stdin or stdout) point to it; inherited across exec */
 bool redirect_fd(const char *path, int flags, int target_fd)
 {
     int fd = open(path, flags, OUTPUT_PERMISSIONS);
@@ -262,7 +264,7 @@ int main(void)
     bool has_status = false;
 
     write_string(WELCOME_MSG);
-    while (1) {
+    while (true) {
         build_prompt(prompt, sizeof(prompt), has_status, status, duration_ms);
         write_string(prompt);
         bytes_read = read_command(command, sizeof(command));
